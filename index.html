@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Enotria HMI · SCADA Unificado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.x/dist/tabler-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+<style>
+/* ═══════════════════════════════════════════════════════════
+   RESET & TOKENS (Corporate Cream / Soft Light)
+═══════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-base:    #F5F5F0;
+  --bg-surface: #FFFFFF;
+  --bg-card:    #FFFFFF;
+  --bg-input:   #F1F5F9;
+  --border:     #E2E8F0;
+  --border-md:  #CBD5E1;
+
+  /* Enotria Blue */
+  --blue:       #0033A0;
+  --blue-lt:    #2563EB;
+  --blue-dim:   rgba(0,51,160,0.08);
+  --blue-hover: #002277;
+  --blue-text:  #0033A0;
+
+  /* Status Colors */
+  --green:      #059669;
+  --green-dim:  rgba(5,150,105,0.12);
+  --amber:      #D97706;
+  --amber-dim:  rgba(217,119,6,0.12);
+  --red:        #DC2626;
+  --red-dim:    rgba(220,38,38,0.12);
+
+  --txt-hi:     #1E293B;
+  --txt-md:     #64748B;
+  --txt-lo:     #94A3B8;
+
+  --r: 6px; --r-lg: 10px; --r-xl: 14px;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.04);
+
+  --font-ui:   'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+html, body { width: 100%; height: 100%; font-family: var(--font-ui); background: var(--bg-base); color: var(--txt-hi); overflow: hidden; -webkit-font-smoothing: antialiased; }
+#app { display: flex; flex-direction: column; height: 100vh; min-height: 620px; }
+
+/* ── TOPBAR ── */
+#topbar { height: 52px; background: var(--bg-surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-sm); display: flex; align-items: center; padding: 0 16px; gap: 14px; z-index: 200; }
+.brand { font-size: 14px; font-weight: 800; letter-spacing: 1.5px; color: var(--blue-text); }
+.brand em { font-style: normal; font-weight: 400; font-size: 11px; color: var(--txt-lo); margin-left: 6px; }
+.topbar-sep { width: 1px; height: 24px; background: var(--border); }
+#breadcrumb { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--txt-md); }
+.bc-item { cursor: pointer; transition: color 0.2s; }
+.bc-item:hover { color: var(--blue); }
+.bc-item.active { color: var(--txt-hi); font-weight: 600; }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.timestamp { font-family: var(--font-mono); font-size: 13px; color: var(--txt-md); background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--r); padding: 4px 10px; }
+
+/* ── LAYOUT & SIDEBARS ── */
+#layout { display: flex; flex: 1; overflow: hidden; }
+#sidebar-nav { width: 60px; background: var(--bg-surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 4px; z-index: 100;}
+.nav-btn { width: 48px; height: 52px; border-radius: var(--r); border: none; background: transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--txt-md); transition: 0.2s; position: relative; }
+.nav-btn i { font-size: 20px; }
+.nav-btn .nav-lbl { font-size: 9px; font-weight: 600; text-transform: uppercase; }
+.nav-btn:hover { background: var(--bg-input); color: var(--txt-hi); }
+.nav-btn.active { background: var(--blue-dim); color: var(--blue-text); }
+.nav-btn.active::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--blue); }
+
+#sidebar-tree { width: 220px; background: var(--bg-surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 14px 8px; display: none; flex-direction: column; gap: 2px; }
+.tree-section-label { font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--txt-lo); padding: 8px 8px 4px; margin-top: 4px; }
+.tree-node { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: var(--r); cursor: pointer; font-size: 12px; font-weight: 500; color: var(--txt-md); position: relative; }
+.tree-node:hover { background: var(--bg-input); color: var(--txt-hi); }
+.tree-node.active { background: var(--blue-dim); color: var(--blue-text); font-weight: 600; }
+.tree-node.active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--blue); }
+.tree-node i.icon { font-size: 14px; width: 16px; text-align: center; }
+.node-label { flex: 1; }
+.expand-icon { font-size: 14px; color: var(--txt-lo); transition: 0.2s; }
+.tree-node.open .expand-icon { transform: rotate(90deg); }
+.tree-level-0 { padding-left: 8px; }
+.tree-level-2 { padding-left: 32px; font-weight: 400; font-size: 11.5px; }
+.tree-children { overflow: hidden; max-height: 0; transition: max-height 0.2s ease; }
+.tree-children.open { max-height: 500px; }
+
+/* ── CONTENT ── */
+#content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 16px; background: var(--bg-base); display: flex; flex-direction: column;}
+#content::-webkit-scrollbar { width: 4px; }
+#content::-webkit-scrollbar-thumb { background: var(--border-md); border-radius: 2px; }
+
+.screen { display: none; flex: 1; flex-direction: column; }
+.screen.active { display: flex; animation: fadeIn .15s ease both; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(3px); } to { opacity:1; transform:translateY(0); } }
+
+.pg-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+.pg-title { font-size: 18px; font-weight: 700; color: var(--txt-hi); }
+.pg-sub   { font-size: 12px; color: var(--txt-md); margin-top: 2px; }
+.pg-badges { display: flex; gap: 6px; margin-top: 4px; }
+
+/* ── BADGES & UTILS ── */
+.badge { font-size: 10px; font-weight: 700; text-transform: uppercase; border-radius: 4px; padding: 4px 8px; border: 1px solid; }
+.b-blue  { background: var(--blue-dim);  color: var(--blue-text); border-color: rgba(0,51,160,.2); }
+.b-green { background: var(--green-dim); color: var(--green);     border-color: rgba(5,150,105,.2); }
+.b-amber { background: var(--amber-dim); color: var(--amber);     border-color: rgba(217,119,6,.2); }
+.b-red   { background: var(--red-dim);   color: var(--red);       border-color: rgba(220,38,38,.2); }
+.b-gray  { background: transparent;      color: var(--txt-md);    border-color: var(--border); }
+
+/* ═══════════════════════════════════════════════════════════
+   S1 — LAYOUT DE PLANTA (ANDON)
+═══════════════════════════════════════════════════════════ */
+.layout-group { margin-bottom: 24px; }
+.layout-title { font-size: 15px; font-weight: 700; color: var(--blue-text); border-bottom: 2px solid var(--border); padding-bottom: 8px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+.layout-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.mc-card { background: var(--bg-card); border: 1px solid var(--border); border-top: 4px solid var(--border); border-radius: var(--r-lg); padding: 14px; cursor: pointer; transition: 0.2s; }
+.mc-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.mc-card.s-prod { border-top-color: var(--green); }
+.mc-card.s-paus { border-top-color: var(--amber); }
+.mc-card.s-stop { border-top-color: var(--red); }
+
+.mc-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+.mc-name { font-size: 14px; font-weight: 700; color: var(--txt-hi); display: flex; align-items: center; gap: 8px; }
+.mc-status { font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 4px; display: flex; align-items: center; gap: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+.st-prod { background: var(--green-dim); color: var(--green); }
+.st-paus { background: var(--amber-dim); color: var(--amber); }
+.st-stop { background: var(--red-dim);   color: var(--red); }
+.pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 1.5s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(inherit, 0.4); } 70% { box-shadow: 0 0 0 5px rgba(inherit, 0); } 100% { box-shadow: 0 0 0 0 rgba(inherit, 0); } }
+
+.mc-data { display: flex; gap: 12px; margin-top: 8px; }
+.mc-metric { flex: 1; }
+.mc-metric p { font-size: 10px; color: var(--txt-md); text-transform: uppercase; margin-bottom: 2px; }
+.mc-metric h4 { font-family: var(--font-mono); font-size: 16px; color: var(--txt-hi); }
+.mc-info { margin-top: 12px; font-size: 11px; background: var(--bg-input); padding: 6px 8px; border-radius: 4px; color: var(--txt-md); display: flex; align-items: center; gap: 6px; }
+
+/* ═══════════════════════════════════════════════════════════
+   S2 — ANALYTICS / DRILL-DOWN
+═══════════════════════════════════════════════════════════ */
+.filter-bar { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); display: flex; align-items: center; padding: 6px 12px; gap: 10px; margin-bottom: 16px; }
+.view-toggle { display: flex; background: var(--bg-input); border-radius: var(--r); padding: 2px; gap: 2px; }
+.vt { padding: 6px 12px; border: none; border-radius: 4px; font-size: 11px; font-weight: 600; color: var(--txt-md); background: transparent; cursor: pointer; transition: 0.2s; }
+.vt.on { background: var(--bg-card); color: var(--blue-text); box-shadow: var(--shadow-sm); }
+.shift-pills { display: flex; gap: 4px; }
+.sp { padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; color: var(--txt-md); background: transparent; border: 1px solid var(--border); cursor: pointer; transition: 0.2s; }
+.sp:hover { border-color: var(--blue); color: var(--blue-text); }
+.sp.on { background: var(--blue-dim); color: var(--blue-text); border-color: rgba(0,51,160,0.3); font-weight: 600; }
+.badge-title { margin-left: auto; font-size: 11px; font-weight: 600; background: var(--blue-dim); color: var(--blue-text); padding: 5px 12px; border-radius: 4px; border: 1px solid rgba(0,51,160,0.2); }
+
+.kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.kpi-header { display: flex; align-items: center; gap: 10px; }
+.kpi-icon { width: 32px; height: 32px; border-radius: var(--r); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.kpi-icon.navy { background: var(--blue-dim); color: var(--blue-text); }
+.kpi-icon.green { background: var(--green-dim); color: var(--green); }
+.kpi-icon.amber { background: var(--amber-dim); color: var(--amber); }
+.kpi-icon.red { background: var(--red-dim); color: var(--red); }
+.kpi-icon.slate { background: var(--bg-input); color: var(--txt-md); }
+.kpi-label { font-size: 10px; text-transform: uppercase; color: var(--txt-md); font-weight: 700; letter-spacing: 0.5px;}
+.kpi-body { display: flex; flex-direction: column; gap: 4px; }
+.kpi-value { font-family: var(--font-mono); font-size: 24px; font-weight: 700; color: var(--txt-hi); line-height: 1; }
+.kpi-value.green { color: var(--green); } .kpi-value.amber { color: var(--amber); } .kpi-value.red { color: var(--red); } .kpi-value.navy { color: var(--blue-text); }
+.kpi-sub-row { display: flex; align-items: center; gap: 6px; }
+.delta { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; display: flex; align-items: center; gap: 2px; }
+.delta.positive { background: var(--green-dim); color: var(--green); }
+.delta.negative { background: var(--red-dim); color: var(--red); }
+.delta.neutral { background: var(--bg-input); color: var(--txt-md); }
+.kpi-context { font-size: 10px; color: var(--txt-lo); }
+
+.chart-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-sm); padding: 16px 20px; margin-bottom: 16px; flex: 1; display: flex; flex-direction: column;}
+.chart-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+.chart-title { font-size: 14px; font-weight: 700; color: var(--txt-hi); }
+.chart-sub { font-size: 11px; color: var(--txt-md); margin-top: 2px; }
+.chart-legend { display: flex; gap: 14px; font-size: 11px; color: var(--txt-md); font-weight: 500; }
+.leg-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; }
+.chart-wrap { position: relative; flex: 1; min-height: 220px; }
+
+.bottom-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; }
+.data-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); padding: 14px 16px; }
+.dc-title { font-size: 12px; font-weight: 700; color: var(--txt-hi); margin-bottom: 12px; }
+.state-table { width: 100%; border-collapse: collapse; }
+.state-table th { font-size: 10px; text-transform: uppercase; color: var(--txt-md); padding-bottom: 8px; text-align: left; border-bottom: 1px solid var(--border); }
+.state-table td { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 11px; color: var(--txt-hi); }
+.state-table th:not(:first-child), .state-table td:not(:first-child) { text-align: right; }
+.st-val { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--txt-hi); }
+
+/* ═══════════════════════════════════════════════════════════
+   S3 — COLA DE PRODUCCIÓN
+═══════════════════════════════════════════════════════════ */
+.ot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px,1fr)); gap: 12px; }
+.ot-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-sm); transition: .15s; }
+.ot-card:hover { box-shadow: var(--shadow-md); border-color: var(--border-md); }
+.ot-stripe { height: 3px; }
+.ot-card.c-active .ot-stripe  { background: var(--blue); }
+.ot-card.c-ready .ot-stripe   { background: var(--green); }
+.ot-card.c-blocked .ot-stripe { background: var(--border-md); }
+.ot-card.c-sched .ot-stripe   { background: var(--amber); }
+
+.ot-body { padding: 14px 15px; }
+.ot-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 9px; }
+.ot-num  { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--blue-text); }
+.ot-op   { font-size: 11px; color: var(--txt-lo); margin-top: 2px; }
+.ot-product { font-size: 13px; font-weight: 500; color: var(--txt-hi); line-height: 1.45; margin-bottom: 9px; }
+.ot-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.ot-qty-val { font-family: var(--font-mono); font-size: 13px; color: var(--txt-md); }
+.ot-qty-val strong { color: var(--txt-hi); font-size: 15px; }
+.ot-sub { font-size: 11px; color: var(--txt-lo); }
+
+.pbar-wrap { height: 3px; background: var(--bg-input); border-radius: 2px; margin-bottom: 11px; }
+.pbar      { height: 100%; border-radius: 2px; background: var(--blue-lt); }
+.pbar.g    { background: var(--green); }
+.pbar.a    { background: var(--amber); }
+
+.btn-iniciar { width: 100%; height: 42px; background: var(--blue); border: none; border-radius: var(--r); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; transition: .12s; }
+.btn-iniciar:hover:not(:disabled) { background: var(--blue-hover); }
+.btn-iniciar:disabled { background: var(--bg-input); color: var(--txt-lo); cursor: not-allowed; border: 1px solid var(--border); }
+
+/* ═══════════════════════════════════════════════════════════
+   S4 — EJECUCIÓN (LIVE) - CLEANED UP
+═══════════════════════════════════════════════════════════ */
+.exec-infobar { display: flex; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 12px; }
+.exec-info-cell { flex: 1; padding: 9px 14px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+.exec-info-cell:last-child { border-right: none; }
+.eic-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--txt-lo); }
+.eic-val { font-size: 13px; font-weight: 600; color: var(--txt-hi); }
+
+.exec-panels-large { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; flex: 1;}
+.kpi-card-large { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-md); padding: 30px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.kpi-lbl-large { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--txt-md); font-weight: 700; margin-bottom: 20px; }
+
+.speed-big-large { font-family: var(--font-mono); font-size: 80px; font-weight: 700; color: var(--green); line-height: 1; letter-spacing: -2px; }
+.speed-unit-large   { font-size: 18px; color: var(--txt-md); margin-top: 8px; font-weight: 600; }
+.speed-nominal-large { font-size: 14px; color: var(--txt-lo); margin-top: 10px; }
+
+.metros-big-large { font-family: var(--font-mono); font-size: 80px; font-weight: 700; color: var(--txt-hi); line-height: 1; letter-spacing: -2px; }
+.metros-unit-large { font-size: 24px; font-weight: 400; color: var(--txt-lo); margin-left: 6px; }
+
+.metros-progress-large { width: 100%; margin-top: 25px; padding: 0 10%; }
+.mpbar-row-large { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.mpbar-lbl-large { font-size: 13px; color: var(--txt-md); font-weight: 600; }
+.mpbar-pct-large { font-size: 14px; font-weight: 700; color: var(--blue-text); font-family: var(--font-mono); }
+.mpbar-wrap-large { height: 10px; background: var(--bg-input); border-radius: 5px; }
+.mpbar-large { height: 100%; border-radius: 5px; background: var(--blue-lt); transition: width .8s; }
+
+.exec-footer { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: auto;}
+.btn-exec { height: 60px; border-radius: var(--r-lg); font-size: 14px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: .12s; border: 1px solid; }
+.btn-pausar { background: var(--amber-dim); border-color: rgba(217,119,6,.3); color: var(--amber); }
+.btn-pausar:hover { background: rgba(217,119,6,.14); border-color: var(--amber); }
+.btn-finalizar { background: var(--red-dim); border-color: rgba(220,38,38,.3); color: var(--red); }
+.btn-finalizar:hover { background: rgba(220,38,38,.14); border-color: var(--red); }
+
+/* ═══════════════════════════════════════════════════════════
+   S5 — PARADAS
+═══════════════════════════════════════════════════════════ */
+.paradas-overlay { background: rgba(30,41,59,0.40); border-radius: var(--r-lg); flex:1; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.paradas-modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-xl); padding: 26px 28px; width: 640px; max-width: 100%; box-shadow: var(--shadow-lg); }
+.modal-hd { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.modal-title { font-size: 17px; font-weight: 700; color: var(--txt-hi); }
+.modal-sub { font-size: 11px; color: var(--txt-lo); margin-top: 3px; }
+.stopwatch-block { text-align: center; margin-bottom: 20px; padding: 16px; background: var(--bg-base); border-radius: var(--r-lg); border: 1px solid var(--border); }
+.sw-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--txt-lo); margin-bottom: 6px; }
+.sw-time { font-family: var(--font-mono); font-size: 50px; font-weight: 700; color: var(--red); line-height: 1; letter-spacing: 2px; }
+.sw-sep { color: rgba(220,38,38,.35); }
+.reasons-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 18px; }
+.reason-btn { height: 64px; background: var(--bg-base); border: 1px solid var(--border); border-radius: var(--r); color: var(--txt-md); font-size: 11px; font-weight: 500; cursor: pointer; transition: .12s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+.reason-btn i { font-size: 18px; }
+.reason-btn:hover { border-color: var(--blue-lt); color: var(--blue-text); background: var(--blue-dim); }
+.reason-btn.sel  { border-color: var(--blue); color: var(--blue-text); background: var(--blue-dim); }
+.btn-guardar { width: 100%; height: 50px; background: var(--green); border: none; border-radius: var(--r); color: #fff; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 9px; transition: .12s; }
+.btn-guardar:hover:not(:disabled) { background: #047857; }
+.btn-guardar:disabled { background: var(--bg-input); color: var(--txt-lo); cursor: not-allowed; border: 1px solid var(--border); }
+.guardar-hint { text-align: center; font-size: 11px; color: var(--txt-lo); margin-top: 8px; }
+
+/* ═══════════════════════════════════════════════════════════
+   S6 — CIERRE (Merma Automática)
+═══════════════════════════════════════════════════════════ */
+.cierre-top { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.cierre-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); padding: 14px 16px; }
+.cs-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--txt-lo); margin-bottom: 7px; }
+.cs-val { font-family: var(--font-mono); font-size: 34px; font-weight: 700; line-height: 1; color: var(--green); }
+.cs-unit { font-size: 15px; font-weight: 400; color: var(--txt-lo); margin-left: 3px; }
+.cs-note { font-size: 11px; color: var(--txt-lo); margin-top: 5px; display: flex; align-items: center; gap: 4px; }
+
+.cierre-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Merma Card (Auto Calculated) */
+.merma-card { background: var(--bg-card); border: 1px solid var(--amber); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); padding: 24px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: var(--amber-dim); }
+.merma-display { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.merma-val { font-family: var(--font-mono); font-size: 64px; font-weight: 700; color: var(--amber); line-height: 1; }
+.merma-unit { font-size: 20px; color: var(--txt-md); }
+.merma-note { font-size: 12px; color: var(--txt-md); font-weight: 500; display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.6); padding: 6px 12px; border-radius: 20px; border: 1px solid rgba(217,119,6,0.2); }
+
+.summary-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); padding: 14px 16px; display: flex; flex-direction: column; }
+.sum-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--txt-lo); margin-bottom: 12px; }
+.sum-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.sum-row:last-of-type { border-bottom: none; }
+.sum-key { font-size: 12px; color: var(--txt-md); }
+.sum-val { font-family: var(--font-mono); font-size: 15px; font-weight: 600; color: var(--txt-hi); }
+.btn-enviar { width: 100%; height: 54px; background: var(--blue); border: none; border-radius: var(--r-lg); color: #fff; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: .12s; margin-top: auto; }
+.btn-enviar:hover { background: var(--blue-hover); }
+
+/* ═══════════════════════════════════════════════════════════
+   EMPTY
+═══════════════════════════════════════════════════════════ */
+.empty-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 320px; gap: 12px; color: var(--txt-lo); text-align: center; }
+.empty-screen i { font-size: 44px; opacity: .3; }
+.empty-screen p { font-size: 13px; }
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="topbar">
+    <div class="brand">ENOTRIA <em>IIoT MES Platform</em></div>
+    <div class="topbar-sep"></div>
+    <nav id="breadcrumb">
+      <span class="bc-item active" id="bc-root" onclick="go('layout')">Layout de Planta</span>
+      <span class="bc-sep" id="bc-sep1" style="display:none;color:var(--border-md)">›</span>
+      <span class="bc-item" id="bc-group" style="display:none"></span>
+      <span class="bc-sep" id="bc-sep2" style="display:none;color:var(--border-md)">›</span>
+      <span class="bc-item" id="bc-machine" style="display:none"></span>
+    </nav>
+    <div class="topbar-right">
+      <div class="timestamp" id="clock">--:--:--</div>
+    </div>
+  </div>
+
+  <div id="layout">
+
+    <nav id="sidebar-nav">
+      <button class="nav-btn"        data-s="cola"      onclick="go('cola')"><i class="ti ti-list-check"></i><span class="nav-lbl">Cola</span></button>
+      <button class="nav-btn"        data-s="exec"      onclick="go('exec')"><i class="ti ti-activity"></i><span class="nav-lbl">Live</span></button>
+      <div style="width:36px; height:1px; background:var(--border); margin:6px 0;"></div>
+      <button class="nav-btn active" data-s="layout"    onclick="go('layout')"><i class="ti ti-layout-dashboard"></i><span class="nav-lbl">Andon</span></button>
+      <button class="nav-btn"        data-s="analytics" onclick="go('analytics')"><i class="ti ti-chart-bar"></i><span class="nav-lbl">Análisis</span></button>
+      <div style="flex:1"></div>
+      <button class="nav-btn"        data-s="hist"      onclick="go('hist')"><i class="ti ti-clock-history"></i><span class="nav-lbl">Hist.</span></button>
+      <button class="nav-btn"        data-s="cfg"       onclick="go('cfg')"><i class="ti ti-settings"></i><span class="nav-lbl">Ajustes</span></button>
+    </nav>
+
+    <aside id="sidebar-tree">
+      <div class="tree-section-label">Vistas Globales</div>
+      <div class="tree-node tree-level-0 active" id="node-root" onclick="drillTo('root')">
+        <i class="ti ti-building-factory-2 icon"></i> <span class="node-label">Planta General</span>
+      </div>
+      
+      <div class="tree-section-label">Grupos de Recursos</div>
+      <div class="tree-node tree-level-0 open" id="node-imp">
+        <i class="ti ti-settings-2 icon"></i> <span class="node-label" onclick="drillToGroup('Impresión')">Impresión</span> <i class="ti ti-chevron-right expand-icon" onclick="toggleTree('imp', event)"></i>
+      </div>
+      <div class="tree-children open" id="children-imp">
+        <div class="tree-node tree-level-2" id="node-hp6k" onclick="drillTo('hp6k','Impresión')"><i class="ti ti-printer icon"></i> <span class="node-label">HP Indigo 6K</span></div>
+        <div class="tree-node tree-level-2" id="node-hp6600" onclick="drillTo('hp6600','Impresión')"><i class="ti ti-printer icon"></i> <span class="node-label">HP 6600</span></div>
+        <div class="tree-node tree-level-2" id="node-hp6kp" onclick="drillTo('hp6kp','Impresión')"><i class="ti ti-printer icon"></i> <span class="node-label">HP 6K Plus</span></div>
+      </div>
+
+      <div class="tree-node tree-level-0 open" id="node-aca">
+        <i class="ti ti-cut icon"></i> <span class="node-label" onclick="drillToGroup('Acabados')">Acabados</span> <i class="ti ti-chevron-right expand-icon" onclick="toggleTree('aca', event)"></i>
+      </div>
+      <div class="tree-children open" id="children-aca">
+        <div class="tree-node tree-level-2" id="node-barn" onclick="drillTo('barn','Acabados')"><i class="ti ti-droplet-filled icon"></i> <span class="node-label">Barnizadora</span></div>
+        <div class="tree-node tree-level-2" id="node-upg1" onclick="drillTo('upg1','Acabados')"><i class="ti ti-tool icon"></i> <span class="node-label">Troqueladora UPG 1</span></div>
+        <div class="tree-node tree-level-2" id="node-upg2" onclick="drillTo('upg2','Acabados')"><i class="ti ti-tool icon"></i> <span class="node-label">Troqueladora UPG 2</span></div>
+        <div class="tree-node tree-level-2" id="node-car1" onclick="drillTo('car1','Acabados')"><i class="ti ti-cut icon"></i> <span class="node-label">Cartes 1</span></div>
+      </div>
+
+      <div class="tree-node tree-level-0 open" id="node-ins">
+        <i class="ti ti-eye icon"></i> <span class="node-label" onclick="drillToGroup('Inspección')">Inspección</span> <i class="ti ti-chevron-right expand-icon" onclick="toggleTree('ins', event)"></i>
+      </div>
+      <div class="tree-children open" id="children-ins">
+        <div class="tree-node tree-level-2" id="node-lemicr" onclick="drillTo('lemicr','Inspección')"><i class="ti ti-scan icon"></i> <span class="node-label">Lemorau ICR3</span></div>
+        <div class="tree-node tree-level-2" id="node-lememb" onclick="drillTo('lememb','Inspección')"><i class="ti ti-scan icon"></i> <span class="node-label">Lemorau MBER+</span></div>
+      </div>
+    </aside>
+
+    <main id="content">
+
+      <section class="screen active" id="s-layout">
+        <div class="pg-header">
+          <div><div class="pg-title">Estado de Planta (Andon)</div><div class="pg-sub">Monitoreo en tiempo real de los 9 recursos principales</div></div>
+        </div>
+
+        <div class="layout-group">
+          <div class="layout-title"><span><i class="ti ti-settings-2"></i> Área de Impresión</span></div>
+          <div class="layout-grid">
+            <div class="mc-card s-prod" onclick="drillTo('hp6k','Impresión')">
+              <div class="mc-top"><div class="mc-name"><i class="ti ti-printer" style="color:var(--blue-text)"></i> HP Indigo 6K</div><div class="mc-status st-prod"><i class="ti ti-activity pulse-dot"></i> En Producción</div></div>
+              <div class="mc-data"><div class="mc-metric"><p>Velocidad</p><h4>45 m/min</h4></div><div class="mc-metric"><p>OEE Actual</p><h4 style="color:var(--green)">82%</h4></div></div>
+              <div class="mc-info"><i class="ti ti-file-barcode"></i> OT: 26000300317</div>
+            </div>
+            <div class="mc-card s-stop" onclick="drillTo('hp6600','Impresión')">
+              <div class="mc-top"><div class="mc-name"><i class="ti ti-printer" style="color:var(--blue-text)"></i> HP 6600</div><div class="mc-status st-stop"><i class="ti ti-alert-octagon"></i> Parada</div></div>
+              <div class="mc-data"><div class="mc-metric"><p>Velocidad</p><h4>0 m/min</h4></div><div class="mc-metric"><p>OEE Actual</p><h4 style="color:var(--red)">45%</h4></div></div>
+              <div class="mc-info" style="color:var(--red)"><i class="ti ti-bolt-off"></i> Falla Eléctrica</div>
+            </div>
+            <div class="mc-card s-paus" onclick="drillTo('hp6kp','Impresión')">
+              <div class="mc-top"><div class="mc-name"><i class="ti ti-printer" style="color:var(--blue-text)"></i> HP 6K Plus</div><div class="mc-status st-paus"><i class="ti ti-player-pause"></i> En Pausa</div></div>
+              <div class="mc-data"><div class="mc-metric"><p>Velocidad</p><h4>0 m/min</h4></div><div class="mc-metric"><p>OEE Actual</p><h4 style="color:var(--amber)">68%</h4></div></div>
+              <div class="mc-info"><i class="ti ti-tool"></i> Set-up de Máquina</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="layout-group">
+          <div class="layout-title"><span><i class="ti ti-cut"></i> Área de Acabados</span></div>
+          <div class="layout-grid">
+            <div class="mc-card s-prod" onclick="drillTo('barn','Acabados')">
+              <div class="mc-top"><div class="mc-name"><i class="ti ti-droplet-filled" style="color:var(--blue-text)"></i> Barnizadora</div><div class="mc-status st-prod"><i class="ti ti-activity pulse-dot"></i> En Producción</div></div>
+              <div class="mc-data"><div class="mc-metric"><p>Velocidad</p><h4>110 m/min</h4></div><div class="mc-metric"><p>OEE Actual</p><h4 style="color:var(--green)">78%</h4></div></div>
+              <div class="mc-info"><i class="ti ti-file-barcode"></i> OT: 26000300290</div>
+            </div>
+            <div class="mc-card s-stop" onclick="drillTo('upg1','Acabados')">
+              <div class="mc-top"><div class="mc-name"><i class="ti ti-tool" style="color:var(--blue-text)"></i> UPG 1</div><div class="mc-status st-stop"><i class="ti ti-alert-octagon"></i> Parada</div></div>
+              <div class="mc-data"><div class="mc-metric"><p>Velocidad</p><h4>0 m/min</h4></div><div class="mc-metric"><p>OEE Actual</p><h4 style="color:var(--red)">32%</h4></div></div>
+              <div class="mc-info" style="color:var(--red)"><i class="ti ti-settings-off"></i> Falla Sensor Inductivo</div>
+            </div>
+            <div class="mc-card s-paus" onclick="drillTo('upg2','Acabados')">
+              <div class="mc-top"><div class="mc-name"><i class="ti ti-tool" style="color:var(--blue-text)"></i> UPG 2</div><div class="mc-status st-paus"><i class="ti ti-player-pause"></i> En Pausa</div></div>
+              <div class="mc-data"><div class="mc-metric"><p>Velocidad</p><h4>0 m/min</h4></div><div class="mc-metric"><p>OEE Actual</p><h4 style="color:var(--amber)">65%</h4></div></div>
+              <div class="mc-info"><i class="ti ti-coffee"></i> Refrigerio</div>
+            </div>
+            <div class="mc-card s-prod" onclick="drillTo('car1','Acabados')">
+              <div class="mc-top"><div class="mc-name"><i class="ti ti-cut" style="color:var(--blue-text)"></i> Cartes 1 (GT363)</div><div class="mc-status st-prod"><i class="ti ti-activity pulse-dot"></i> En Producción</div></div>
+              <div class="mc-data"><div class="mc-metric"><p>Velocidad</p><h4>65 m/min</h4></div><div class="mc-metric"><p>OEE Actual</p><h4 style="color:var(--green)">89%</h4></div></div>
+              <div class="mc-info"><i class="ti ti-file-barcode"></i> OT: 26000300301</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="layout-group">
+          <div class="layout-title"><span><i class="ti ti-eye"></i> Área de Inspección</span></div>
+          <div class="layout-grid">
+            <div class="mc-card s-prod" onclick="drillTo('lemicr','Inspección')">
+              <div class="mc-top"><div class="mc-name"><i class="ti ti-scan" style="color:var(--blue-text)"></i> Lemorau ICR3</div><div class="mc-status st-prod"><i class="ti ti-activity pulse-dot"></i> En Producción</div></div>
+              <div class="mc-data"><div class="mc-metric"><p>Velocidad</p><h4>140 m/min</h4></div><div class="mc-metric"><p>OEE Actual</p><h4 style="color:var(--green)">88%</h4></div></div>
+              <div class="mc-info"><i class="ti ti-file-barcode"></i> OT: 26000300250</div>
+            </div>
+            <div class="mc-card s-paus" onclick="drillTo('lememb','Inspección')">
+              <div class="mc-top"><div class="mc-name"><i class="ti ti-scan" style="color:var(--blue-text)"></i> Lemorau MBER+</div><div class="mc-status st-paus"><i class="ti ti-player-pause"></i> En Pausa</div></div>
+              <div class="mc-data"><div class="mc-metric"><p>Velocidad</p><h4>0 m/min</h4></div><div class="mc-metric"><p>OEE Actual</p><h4 style="color:var(--amber)">71%</h4></div></div>
+              <div class="mc-info"><i class="ti ti-package-off"></i> Cambio de Bobina</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="s-analytics">
+        <div class="filter-bar">
+          <div class="view-toggle">
+            <button class="vt on" id="vt-turno" onclick="setView('turno')">Por Turno</button>
+            <button class="vt" id="vt-hora" onclick="setView('hora')">Por Hora</button>
+            <button class="vt" id="vt-evo" onclick="setView('evo')"><i class="ti ti-trending-up" style="margin-right:4px"></i>Evolutivo</button>
+          </div>
+          <div class="filter-sep" style="height:18px; margin:0 4px;"></div>
+          <div class="shift-pills" id="pills-operativo">
+            <button class="sp" id="sp-dia" onclick="setShift('dia')">Día Completo</button>
+            <button class="sp on" id="sp-ma" onclick="setShift('ma')">Mañana</button>
+            <button class="sp" id="sp-ta" onclick="setShift('ta')">Tarde</button>
+            <button class="sp" id="sp-no" onclick="setShift('no')">Noche</button>
+          </div>
+          <div class="shift-pills" id="pills-evo" style="display:none;">
+            <button class="sp on" id="ev-d7" onclick="setEvo('d7')">Últimos 7 Días</button>
+            <button class="sp" id="ev-sem" onclick="setEvo('sem')">Semanas (Mes)</button>
+            <button class="sp" id="ev-mes" onclick="setEvo('mes')">Meses (Año)</button>
+            <button class="sp" id="ev-tri" onclick="setEvo('tri')">Trimestres</button>
+          </div>
+          <span class="badge-title" id="context-badge">Planta General</span>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi"><div class="kpi-header"><div class="kpi-icon navy"><i class="ti ti-ruler-measure"></i></div><div class="kpi-label">Producción (Metros)</div></div><div class="kpi-body"><div class="kpi-value navy" id="kpi-metros">0</div><div class="kpi-sub-row"><span class="delta positive" id="d-metros"><i class="ti ti-trending-up"></i> +5.2%</span><span class="kpi-context" id="ctx-metros">vs prom. ant.</span></div></div></div>
+          <div class="kpi"><div class="kpi-header"><div class="kpi-icon green"><i class="ti ti-player-play"></i></div><div class="kpi-label">Tiempo Operativo</div></div><div class="kpi-body"><div class="kpi-value green" id="kpi-uptime">00:00</div><div class="kpi-sub-row"><span class="delta positive" id="d-uptime"><i class="ti ti-trending-up"></i> +2.1%</span><span class="kpi-context">vs prom. ant.</span></div></div></div>
+          <div class="kpi"><div class="kpi-header"><div class="kpi-icon amber"><i class="ti ti-clock-pause"></i></div><div class="kpi-label">Parada c/ Substrato</div></div><div class="kpi-body"><div class="kpi-value amber" id="kpi-down-s">00:00</div><div class="kpi-sub-row"><span class="delta negative" id="d-downs"><i class="ti ti-trending-down"></i> -1.5%</span><span class="kpi-context">Merma controlada</span></div></div></div>
+          <div class="kpi"><div class="kpi-header"><div class="kpi-icon red"><i class="ti ti-alert-triangle"></i></div><div class="kpi-label">Parada s/ Substrato</div></div><div class="kpi-body"><div class="kpi-value red" id="kpi-down-n">00:00</div><div class="kpi-sub-row"><span class="delta negative" id="d-downn"><i class="ti ti-trending-up"></i> +4.0%</span><span class="kpi-context">Alerta inactividad</span></div></div></div>
+          <div class="kpi"><div class="kpi-header"><div class="kpi-icon slate"><i class="ti ti-chart-arcs"></i></div><div class="kpi-label">OEE Calculado</div></div><div class="kpi-body"><div class="kpi-value" id="kpi-oee">0%</div><div class="kpi-sub-row"><span class="delta neutral" id="d-oee"><i class="ti ti-minus"></i> 0.0%</span><span class="kpi-context">Métrica Global</span></div></div></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div><div class="chart-title" id="chart-title">Análisis de Producción</div><div class="chart-sub" id="chart-sub">Desglose temporal</div></div>
+            <div class="chart-legend" id="legend-operativo"><div><span class="leg-swatch" style="background:#059669"></span>Marcha c/ sub</div><div><span class="leg-swatch" style="background:#D97706"></span>Parada c/ sub</div><div><span class="leg-swatch" style="background:#DC2626"></span>Parada s/ sub</div></div>
+            <div class="chart-legend" id="legend-evo" style="display:none"><div><span class="leg-swatch" style="background:#0033A0"></span>Metros Producidos</div><div><span class="leg-swatch" style="background:#059669"></span>Tendencia OEE (%)</div></div>
+          </div>
+          <div class="chart-wrap"><canvas id="main-chart"></canvas></div>
+        </div>
+
+        <div class="bottom-row" id="bottom-operativo">
+          <div class="data-card"><div class="dc-title">Desglose de Estados Activos</div><table class="state-table"><thead><tr><th>Estado</th><th>Tiempo</th><th>Metros</th><th>%</th></tr></thead><tbody id="state-tbody"></tbody></table></div>
+          <div class="data-card"><div class="dc-title">Últimos Eventos de Sistema</div><table class="state-table"><tbody id="event-list"></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="screen" id="s-cola" aria-label="Cola de producción">
+        <div class="pg-header">
+          <div><div class="pg-title">Cola de Producción</div><div class="pg-sub">APS · Secuencia de órdenes de trabajo del turno</div></div>
+          <div class="pg-badges"><span class="badge b-blue">4 OTs pendientes</span></div>
+        </div>
+        <div class="ot-grid">
+          <div class="ot-card c-active" style="animation-delay:0s">
+            <div class="ot-stripe"></div><div class="ot-body">
+            <div class="ot-head"><div><div class="ot-num">OT-2024-0891</div><div class="ot-op">Op. 12 — Impresión digital</div></div><span class="badge b-green">Lista para iniciar</span></div>
+            <div class="ot-product">Etiqueta adhesiva BioFarm 100ml — SKU EF-BF-100-V3</div>
+            <div class="ot-meta"><div class="ot-qty-val"><strong>12,500</strong> m lineales</div><div class="ot-sub">Substrato: PP Blanco 80μ</div></div>
+            <div class="pbar-wrap"><div class="pbar" style="width:0%"></div></div>
+            <button class="btn-iniciar" onclick="go('exec')"><i class="ti ti-player-play"></i> INICIAR OT</button>
+            </div>
+          </div>
+          <div class="ot-card c-ready" style="animation-delay:.06s">
+            <div class="ot-stripe"></div><div class="ot-body">
+            <div class="ot-head"><div><div class="ot-num">OT-2024-0892</div><div class="ot-op">Op. 12 — Impresión flexo</div></div><span class="badge b-green">Lista</span></div>
+            <div class="ot-product">Etiqueta termocontraíble MediPack 50ml — SKU MP-TC-050-B1</div>
+            <div class="ot-meta"><div class="ot-qty-val"><strong>8,200</strong> m lineales</div><div class="ot-sub">Substrato: PVC Transparente 60μ</div></div>
+            <div class="pbar-wrap"><div class="pbar g" style="width:0%"></div></div>
+            <button class="btn-iniciar" disabled><i class="ti ti-lock"></i> En espera</button>
+            </div>
+          </div>
+          <div class="ot-card c-blocked" style="animation-delay:.12s;opacity:.65">
+            <div class="ot-stripe"></div><div class="ot-body">
+            <div class="ot-head"><div><div class="ot-num" style="color:var(--txt-lo)">OT-2024-0893</div><div class="ot-op">Op. 12 — Troquelado</div></div><span class="badge b-gray">Bloqueada por paso previo</span></div>
+            <div class="ot-product">Sleeve retráctil CosmoLine 200ml — SKU CL-SL-200-R2</div>
+            <div class="ot-meta"><div class="ot-qty-val"><strong>5,800</strong> m lineales</div><div class="ot-sub">Depende de: OT-2024-0892</div></div>
+            <div class="pbar-wrap"><div class="pbar" style="width:0%;background:var(--border-md)"></div></div>
+            <button class="btn-iniciar" disabled><i class="ti ti-forbid"></i> Bloqueada por paso previo</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="s-exec" aria-label="Ejecución de OT">
+        <div class="exec-infobar">
+          <div class="exec-info-cell"><span class="eic-lbl">OT Activa</span><span class="eic-val" style="color:var(--blue-text);font-family:var(--font-mono)">OT-2024-0891</span></div>
+          <div class="exec-info-cell"><span class="eic-lbl">Producto</span><span class="eic-val">BioFarm 100ml — EF-BF-100-V3</span></div>
+          <div class="exec-info-cell"><span class="eic-lbl">Cantidad planificada</span><span class="eic-val" style="font-family:var(--font-mono)">12,500 m</span></div>
+          <div class="exec-info-cell"><span class="eic-lbl">Inicio</span><span class="eic-val" style="font-family:var(--font-mono)">08:14:22</span></div>
+          <div class="exec-info-cell" style="border-right:none"><span class="eic-lbl">Duración</span><span class="eic-val" style="font-family:var(--font-mono);color:var(--txt-md)" id="exec-dur">01:42:18</span></div>
+        </div>
+        
+        <div class="exec-panels-large">
+          <div class="kpi-card-large">
+            <div class="kpi-lbl-large">Velocidad en Tiempo Real</div>
+            <div style="text-align:center;">
+              <div class="speed-big-large" id="speed-val">142</div>
+              <div class="speed-unit-large">metros / min</div>
+              <div class="speed-nominal-large">Límite Nominal: 160 m/min</div>
+            </div>
+          </div>
+          
+          <div class="kpi-card-large">
+            <div class="kpi-lbl-large">Producción Acumulada</div>
+            <div style="text-align:center;">
+              <div class="metros-big-large"><span id="metros-val">7,842</span><span class="metros-unit-large">m</span></div>
+            </div>
+            <div class="metros-progress-large">
+              <div class="mpbar-row-large"><span class="mpbar-lbl-large">Avance vs Plan (12,500m)</span><span class="mpbar-pct-large" id="metros-pct">62.7%</span></div>
+              <div class="mpbar-wrap-large"><div class="mpbar-large" id="metros-bar" style="width:62.7%"></div></div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="exec-footer">
+          <button class="btn-exec btn-pausar"   onclick="go('paradas')"><i class="ti ti-player-pause"></i> Registrar Parada</button>
+          <button class="btn-exec btn-finalizar" onclick="go('cierre')"><i class="ti ti-flag-3"></i> Finalizar OT</button>
+        </div>
+      </section>
+
+      <section class="screen" id="s-paradas" aria-label="Registro de parada">
+        <div class="pg-header">
+          <div><div class="pg-title" style="color:var(--amber)">Registro de Parada</div><div class="pg-sub">Categorización obligatoria del evento de parada</div></div>
+          <span class="badge b-red" style="margin-top:6px">Máquina detenida</span>
+        </div>
+        <div class="paradas-overlay">
+          <div class="paradas-modal">
+            <div class="modal-hd">
+              <div><div class="modal-title">Categorizar Evento</div><div class="modal-sub">OT-2024-0891 · HP Indigo 6K · Línea 3</div></div>
+              <span class="badge b-amber">Parada no programada</span>
+            </div>
+            <div class="stopwatch-block">
+              <div class="sw-lbl">Tiempo de parada transcurrido</div>
+              <div class="sw-time" id="sw-display">00<span class="sw-sep">:</span>00<span class="sw-sep">:</span>00</div>
+            </div>
+            <div class="reasons-grid">
+              <button class="reason-btn" onclick="pickReason(this)"><i class="ti ti-tool"></i>Set-up de Máquina</button>
+              <button class="reason-btn" onclick="pickReason(this)"><i class="ti ti-package-off"></i>Falta de Bobina</button>
+              <button class="reason-btn" onclick="pickReason(this)"><i class="ti ti-bolt-off"></i>Falla Eléctrica</button>
+              <button class="reason-btn" onclick="pickReason(this)"><i class="ti ti-droplet"></i>Limpieza / Purga</button>
+              <button class="reason-btn" onclick="pickReason(this)"><i class="ti ti-palette"></i>Cambio de Tinta</button>
+              <button class="reason-btn" onclick="pickReason(this)"><i class="ti ti-eye-check"></i>Control de Calidad</button>
+              <button class="reason-btn" onclick="pickReason(this)"><i class="ti ti-user-pause"></i>Espera de Operador</button>
+              <button class="reason-btn" onclick="pickReason(this)"><i class="ti ti-engine-off"></i>Avería Mecánica</button>
+              <button class="reason-btn" onclick="pickReason(this)"><i class="ti ti-dots"></i>Otro motivo</button>
+            </div>
+            <button class="btn-guardar" id="btn-guardar" disabled onclick="guardarParada()"><i class="ti ti-device-floppy"></i> GUARDAR Y REANUDAR</button>
+            <div class="guardar-hint" id="guardar-hint">Selecciona un motivo para habilitar el botón</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="s-cierre" aria-label="Cierre de OT">
+        <div class="pg-header">
+          <div><div class="pg-title">Cierre de OT y Reporte de Consumo</div><div class="pg-sub">ERP Integration · OT-2024-0891 — BioFarm 100ml</div></div>
+          <span class="badge b-amber" id="cierre-status" style="margin-top:6px">Pendiente de envío</span>
+        </div>
+        <div class="cierre-top">
+          <div class="cierre-stat"><div class="cs-lbl">Metros totales producidos</div><div class="cs-val">12,584<span class="cs-unit">m</span></div><div class="cs-note"><i class="ti ti-cpu" style="font-size:11px"></i> Dato PLC — Encoder (Lectura Real)</div></div>
+          <div class="cierre-stat"><div class="cs-lbl">Duración total de operación</div><div class="cs-val" style="color:var(--blue-lt)">02:48:34</div><div class="cs-note">Inicio 08:14:22 · Fin 11:02:56</div></div>
+          <div class="cierre-stat"><div class="cs-lbl">Cantidad planificada</div><div class="cs-val" style="color:var(--txt-md)">12,500<span class="cs-unit">m</span></div><div class="cs-note" style="color:var(--amber)"><i class="ti ti-trending-up" style="font-size:11px"></i> Exceso de producción</div></div>
+        </div>
+        <div class="cierre-bottom">
+          <div class="merma-card">
+            <div class="cs-lbl" style="margin-bottom:12px; font-size:12px;">Merma Calculada</div>
+            <div class="merma-display"><div class="merma-val" id="merma-val">84</div><div class="merma-unit">m</div></div>
+            <div class="merma-note"><i class="ti ti-calculator"></i> Calculado automáticamente (Exceso vs Planificado)</div>
+          </div>
+          
+          <div class="summary-card">
+            <div class="sum-lbl">Resumen para ERP — SAP PP/PI</div>
+            <div class="sum-row"><span class="sum-key">Orden de trabajo</span><span class="sum-val">OT-2024-0891</span></div>
+            <div class="sum-row"><span class="sum-key">Operación</span><span class="sum-val">Parte 12</span></div>
+            <div class="sum-row"><span class="sum-key">Metros producidos</span><span class="sum-val" style="color:var(--green)">12,584 m</span></div>
+            <div class="sum-row"><span class="sum-key">Merma declarada</span><span class="sum-val" style="color:var(--amber)" id="merma-sum-val">84 m</span></div>
+            <div class="sum-row"><span class="sum-key">Operador</span><span class="sum-val">J. Lucero</span></div>
+            <div class="sum-row"><span class="sum-key">Máquina</span><span class="sum-val">HP Indigo 6K</span></div>
+            <div class="sum-row"><span class="sum-key">Duración</span><span class="sum-val">02:48:34</span></div>
+            <div class="sum-row"><span class="sum-key">Estado</span><span class="badge b-amber" id="sum-status-badge">Pendiente confirmación</span></div>
+            <button class="btn-enviar" id="btn-enviar" onclick="enviarOT()"><i class="ti ti-send"></i> ENVIAR Y CERRAR OT</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="s-hist">
+        <div class="pg-header"><div><div class="pg-title">Historial de OTs</div><div class="pg-sub">Órdenes cerradas del turno actual</div></div></div>
+        <div class="empty-screen"><i class="ti ti-clock-history"></i><p>Las órdenes cerradas del turno aparecerán aquí</p><span class="badge b-gray">0 OTs cerradas</span></div>
+      </section>
+
+      <section class="screen" id="s-cfg">
+        <div class="pg-header"><div><div class="pg-title">Ajustes</div><div class="pg-sub">Configuración de interfaz y parámetros del sistema</div></div></div>
+        <div class="empty-screen"><i class="ti ti-settings"></i><p>Acceso restringido a nivel Supervisor</p><span class="badge b-gray">Requiere autenticación</span></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script>
+// Registrar Plugin DataLabels para Chart.js
+Chart.register(ChartDataLabels);
+
+/* ─── STATE MANAGEMENT ─── */
+let activeView = 'turno', activeShift = 'ma', activeEvo = 'd7';
+let activeGroup = null, activeMachine = null;
+
+const MACHINES = { 
+  hp6k:   { label:'HP Indigo 6K' }, 
+  hp6600: { label:'HP 6600' }, 
+  hp6kp:  { label:'HP 6K Plus' },
+  barn:   { label:'Barnizadora' }, 
+  upg1:   { label:'Troqueladora UPG 1' }, 
+  upg2:   { label:'Troqueladora UPG 2' },
+  car1:   { label:'Cartes 1' },
+  lemicr: { label:'Lemorau ICR3' }, 
+  lememb: { label:'Lemorau MBER+' } 
+};
+const GROUPS = { 
+  'Impresión':  ['hp6k','hp6600','hp6kp'], 
+  'Acabados':   ['barn','upg1','upg2','car1'], 
+  'Inspección': ['lemicr','lememb'] 
+};
+
+const SEED_DATA = {
+  hp6k:   { m: 18420, r: 365, ss: 33, sn: 37 }, hp6600: { m: 12100, r: 210, ss: 50, sn: 80 }, hp6kp:  { m: 15300, r: 310, ss: 60, sn: 20 },
+  barn:   { m: 22400, r: 380, ss: 20, sn: 15 }, upg1:   { m: 8400,  r: 150, ss: 30, sn: 180 }, upg2:   { m: 14200, r: 290, ss: 70, sn: 30 },
+  car1:   { m: 17500, r: 340, ss: 45, sn: 15 }, lemicr: { m: 28400, r: 410, ss: 10, sn: 5 }, lememb: { m: 19800, r: 320, ss: 85, sn: 20 }
+};
+
+function getShiftDataRaw(mac, shift) {
+  let s = SEED_DATA[mac];
+  let factor = shift==='dia' ? 2.8 : (shift==='ta' ? 0.9 : (shift==='no' ? 0.7 : 1));
+  return { run: Math.round(s.r * factor), ss: Math.round(s.ss * factor), sn: Math.round(s.sn * factor), metros: Math.round(s.m * factor) };
+}
+
+function getShiftDataAgg(shift) {
+  let keys = activeMachine ? [activeMachine] : (activeGroup ? GROUPS[activeGroup] : Object.keys(MACHINES));
+  let agg = { run:0, ss:0, sn:0, metros:0 };
+  keys.forEach(k => { let d = getShiftDataRaw(k, shift); agg.run+=d.run; agg.ss+=d.ss; agg.sn+=d.sn; agg.metros+=d.metros; });
+  if(keys.length > 1) { agg.run = Math.round(agg.run/keys.length); agg.ss = Math.round(agg.ss/keys.length); agg.sn = Math.round(agg.sn/keys.length); }
+  return agg;
+}
+function minToHHMM(m) { const h = String(Math.floor(m/60)).padStart(2,'0'); const mm = String(m%60).padStart(2,'0'); return h+':'+mm; }
+
+/* ─── NAVIGATION ─── */
+const SM = { cola:'s-cola', exec:'s-exec', paradas:'s-paradas', cierre:'s-cierre', layout:'s-layout', analytics:'s-analytics', hist:'s-hist', cfg:'s-cfg' };
+function go(k) {
+  Object.values(SM).forEach(id => { const e=document.getElementById(id); if(e) e.classList.remove('active'); });
+  const t=document.getElementById(SM[k]); if(t) t.classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const nb=document.querySelector('.nav-btn[data-s="'+k+'"]'); if(nb) nb.classList.add('active');
+  
+  const tree = document.getElementById('sidebar-tree');
+  if(k === 'analytics') { tree.style.display = 'flex'; drillTo('root'); } 
+  else { tree.style.display = 'none'; updateBC_Layout(k); }
+
+  const dot=document.getElementById('status-dot'); const lbl=document.getElementById('status-lbl');
+  if(k==='exec') { dot.className='dot dot-green'; lbl.textContent='En Marcha'; lbl.style.color='var(--green)'; startExecTimer(); }
+  else if(k==='paradas') { dot.className='dot dot-amber'; lbl.textContent='Detenida'; lbl.style.color='var(--amber)'; startStopwatch(); }
+  else if(k==='cierre')  { dot.className='dot dot-red'; lbl.textContent='Cierre OT'; lbl.style.color='var(--red)'; }
+}
+
+function updateBC_Layout(k) {
+  const lbls = { layout:'Layout de Planta', cola:'Cola de Producción', exec:'Ejecución en Tiempo Real', hist:'Historial', cfg:'Ajustes', paradas:'Registro de Paradas', cierre:'Cierre de OT' };
+  document.getElementById('bc-root').textContent = lbls[k] || ''; document.getElementById('bc-root').classList.add('active');
+  document.getElementById('bc-sep1').style.display='none'; document.getElementById('bc-group').style.display='none';
+  document.getElementById('bc-sep2').style.display='none'; document.getElementById('bc-machine').style.display='none';
+}
+
+function drillToGroup(g) { drillTo('root', g); }
+function drillTo(mId, gName) {
+  if(mId === 'root') { activeMachine = null; activeGroup = gName || null; } else { activeGroup = gName; activeMachine = mId; }
+  document.querySelectorAll('.tree-node').forEach(n => n.classList.remove('active'));
+  if(activeMachine) document.getElementById('node-'+activeMachine).classList.add('active');
+  else if(activeGroup) { let gNode = activeGroup==='Impresión'?'imp':(activeGroup==='Acabados'?'aca':'ins'); document.getElementById('node-'+gNode).classList.add('active'); }
+  else document.getElementById('node-root').classList.add('active');
+
+  document.getElementById('bc-root').textContent = 'Analítica General'; document.getElementById('bc-root').classList.remove('active');
+  if(activeGroup) { document.getElementById('bc-sep1').style.display=''; document.getElementById('bc-group').style.display=''; document.getElementById('bc-group').textContent = activeGroup; } else { document.getElementById('bc-sep1').style.display='none'; document.getElementById('bc-group').style.display='none'; }
+  if(activeMachine) { document.getElementById('bc-sep2').style.display=''; document.getElementById('bc-machine').style.display=''; document.getElementById('bc-machine').textContent = MACHINES[activeMachine].label; document.getElementById('bc-machine').classList.add('active'); } else { document.getElementById('bc-sep2').style.display='none'; document.getElementById('bc-machine').style.display='none'; }
+  updateContextBadge(); renderAll();
+}
+
+function toggleTree(gid, event) { event.stopPropagation(); const btn = document.getElementById('node-'+gid); const ch  = document.getElementById('children-'+gid); ch.classList.toggle('open'); btn.classList.toggle('open'); }
+
+/* ─── FILTERS ─── */
+function setView(v) {
+  activeView = v; document.querySelectorAll('.vt').forEach(el=>el.classList.remove('on')); document.getElementById('vt-'+v).classList.add('on');
+  if(v === 'evo') { document.getElementById('pills-operativo').style.display='none'; document.getElementById('pills-evo').style.display='flex'; document.getElementById('legend-operativo').style.display='none'; document.getElementById('legend-evo').style.display='flex'; document.getElementById('bottom-operativo').style.display='none'; }
+  else { document.getElementById('pills-operativo').style.display='flex'; document.getElementById('pills-evo').style.display='none'; document.getElementById('legend-operativo').style.display='flex'; document.getElementById('legend-evo').style.display='none'; document.getElementById('bottom-operativo').style.display='grid'; }
+  updateContextBadge(); renderAll();
+}
+function setShift(s) { activeShift = s; document.querySelectorAll('#pills-operativo .sp').forEach(el=>el.classList.remove('on')); document.getElementById('sp-'+s).classList.add('on'); renderAll(); }
+function setEvo(e) { activeEvo = e; document.querySelectorAll('#pills-evo .sp').forEach(el=>el.classList.remove('on')); document.getElementById('ev-'+e).classList.add('on'); renderAll(); }
+
+function updateContextBadge() {
+  const badge = document.getElementById('context-badge');
+  let entity = activeMachine ? MACHINES[activeMachine].label : (activeGroup ? `Grupo: ${activeGroup}` : 'Planta General');
+  badge.textContent = activeView === 'evo' ? `${entity} · Evolutivo` : `${entity} · Operativa`;
+}
+
+function updateDeltas() {
+  const isEvo = activeView === 'evo'; document.getElementById('ctx-metros').textContent = isEvo ? 'vs periodo ant.' : 'vs turno ant.';
+  const types = ['positive','negative','neutral']; const icons = {'positive':'ti-trending-up', 'negative':'ti-trending-down', 'neutral':'ti-minus'};
+  ['d-metros','d-uptime','d-downs','d-downn','d-oee'].forEach(id => {
+    let el = document.getElementById(id); let type = types[Math.floor(Math.random() * types.length)]; let val = (Math.random() * 5).toFixed(1); let sign = type==='positive'?'+':(type==='negative'?'-':'');
+    el.className = `delta ${type}`; el.innerHTML = `<i class="ti ${icons[type]}"></i> ${sign}${val}%`;
+  });
+}
+
+/* ─── RENDERING ANALYTICS ─── */
+let mainChart = null;
+function renderAll() {
+  if (activeView === 'turno' || activeView === 'hora' || activeView === 'evo') {
+      const d = getShiftDataAgg(activeShift); const total = d.run+d.ss+d.sn;
+      document.getElementById('kpi-metros').textContent = activeView==='evo' ? (d.metros*8).toLocaleString('es-PE') : d.metros.toLocaleString('es-PE');
+      document.getElementById('kpi-uptime').textContent = minToHHMM(activeView==='evo' ? d.run*8 : d.run);
+      document.getElementById('kpi-down-s').textContent = minToHHMM(activeView==='evo' ? d.ss*8 : d.ss);
+      document.getElementById('kpi-down-n').textContent = minToHHMM(activeView==='evo' ? d.sn*8 : d.sn);
+      let oee = total > 0 ? Math.round((d.run/total)*100) : 0;
+      document.getElementById('kpi-oee').textContent = oee + '%';
+      document.getElementById('kpi-oee').className = 'kpi-value ' + (oee>=80?'green':(oee>65?'amber':'red'));
+
+      updateDeltas(); renderChart(d);
+      if(activeView !== 'evo') renderTables(d, total);
+  }
+}
+
+function renderChart(d) {
+  const ctx = document.getElementById('main-chart'); if(!ctx) return; if(mainChart) mainChart.destroy();
+  if(activeView === 'evo') {
+    let labels, dataM, dataOEE;
+    if(activeEvo==='d7') { labels=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']; dataM=[120,135,110,140,150,130,125]; dataOEE=[75,82,71,85,88,78,76]; }
+    else if(activeEvo==='sem') { labels=['Sem 1','Sem 2','Sem 3','Sem 4']; dataM=[850,910,880,940]; dataOEE=[78,81,79,84]; }
+    else if(activeEvo==='mes') { labels=['Ene','Feb','Mar','Abr','May','Jun']; dataM=[3500,3800,3200,4100,4200,4500]; dataOEE=[72,75,70,80,82,85]; }
+    else { labels=['Q1','Q2','Q3','Q4']; dataM=[10500,11400,10800,12000]; dataOEE=[74,78,76,82]; }
+    let mult = activeMachine ? 1 : 5; dataM = dataM.map(v => v*mult);
+
+    mainChart = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets: [
+        { label:'Metros', data:dataM, yAxisID:'y', borderColor:'#0033A0', backgroundColor:'rgba(0,51,160,0.08)', fill:true, tension:0.4, borderWidth:3, pointRadius:4 },
+        { label:'OEE %', data:dataOEE, yAxisID:'y1', borderColor:'#059669', borderDash:[5,5], tension:0.4, borderWidth:2, pointRadius:4 }
+      ]},
+      options: {
+        responsive:true, maintainAspectRatio:false, interaction:{ mode:'index', intersect:false },
+        plugins: { legend:{display:false}, datalabels: { align:'top', color: c => c.datasetIndex===0?'#0033A0':'#059669', font:{family:"'JetBrains Mono', monospace", size:10, weight:'bold'}, formatter: (v,c) => c.chart.data.labels.length>15?null:(c.datasetIndex===0?(v/1000).toFixed(1)+'k':v+'%') } },
+        scales: { x:{ grid:{display:false} }, y:{ type:'linear', position:'left', grid:{color:'#F1F5F9'} }, y1:{ type:'linear', position:'right', min:0, max:100, grid:{display:false} } }
+      }
+    });
+  } else {
+    let labels = activeView==='turno' ? ['Mañana','Tarde','Noche'] : (activeShift==='dia' ? ['07:00','10:00','13:00','16:00','19:00','22:00','01:00','04:00'] : ['Hr 1','Hr 2','Hr 3','Hr 4','Hr 5','Hr 6','Hr 7','Hr 8']);
+    let factor = activeView==='turno' ? (activeShift==='dia'?1/3:1) : (1/8);
+    let run = labels.map(()=>d.run*factor + (Math.random()*10-5)), ss = labels.map(()=>d.ss*factor + (Math.random()*5)), sn = labels.map(()=>d.sn*factor + (Math.random()*5));
+
+    mainChart = new Chart(ctx, {
+      type:'bar',
+      data:{ labels, datasets:[ { label:'Marcha c/ sub', data:run, backgroundColor:'rgba(5,150,105,0.85)', stack:'s' }, { label:'Parada c/ sub', data:ss, backgroundColor:'rgba(217,119,6,0.85)', stack:'s' }, { label:'Parada s/ sub', data:sn, backgroundColor:'rgba(220,38,38,0.85)', stack:'s' } ]},
+      options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false}, datalabels:{display:false} }, scales: { x:{ stacked:true, grid:{display:false} }, y:{ stacked:true, grid:{color:'#F1F5F9'}, border:{dash:[4,4]} } } }
+    });
+  }
+}
+
+function renderTables(d, total) {
+  let pctR = total>0 ? Math.round(d.run/total*100) : 0, pctS = total>0 ? Math.round(d.ss/total*100) : 0, pctN = total>0 ? Math.round(d.sn/total*100) : 0;
+  document.getElementById('state-tbody').innerHTML = `
+    <tr><td><span class="leg-swatch" style="background:#059669"></span> Marcha</td><td class="st-val">${minToHHMM(d.run)}</td><td class="st-val">${d.metros.toLocaleString('es-PE')}m</td><td>${pctR}%</td></tr>
+    <tr><td><span class="leg-swatch" style="background:#D97706"></span> P. c/Substrato</td><td class="st-val">${minToHHMM(d.ss)}</td><td class="st-val">—</td><td>${pctS}%</td></tr>
+    <tr><td><span class="leg-swatch" style="background:#DC2626"></span> P. s/Substrato</td><td class="st-val">${minToHHMM(d.sn)}</td><td class="st-val">—</td><td>${pctN}%</td></tr>
+  `;
+  document.getElementById('event-list').innerHTML = `
+    <tr><td><span class="leg-swatch" style="background:#DC2626"></span> 10:45</td><td>Falla eléctrica</td><td>00:22</td></tr>
+    <tr><td><span class="leg-swatch" style="background:#D97706"></span> 11:38</td><td>Limpieza cabezales</td><td>00:10</td></tr>
+    <tr><td><span class="leg-swatch" style="background:#059669"></span> 11:48</td><td>Reinicio Operación</td><td>—</td></tr>
+  `;
+}
+
+/* ─── CLOCK & TIMERS ─── */
+function tick() { document.getElementById('clock').textContent = new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+setInterval(tick,1000); tick();
+
+let execSecs=6138, execInt=null;
+function startExecTimer() {
+  if(execInt) return;
+  execInt=setInterval(()=>{
+    execSecs++;
+    const h=String(Math.floor(execSecs/3600)).padStart(2,'0'); const m=String(Math.floor((execSecs%3600)/60)).padStart(2,'0'); const s=String(execSecs%60).padStart(2,'0');
+    const el=document.getElementById('exec-dur'); if(el) el.textContent=h+':'+m+':'+s;
+  },1000);
+}
+
+let metros=7842;
+setInterval(()=>{
+  if(document.getElementById('s-exec').classList.contains('active')){
+    const spd=136+Math.floor(Math.random()*14);
+    metros+=Math.round(spd/60);
+    const pct=Math.min((metros/12500)*100,100);
+    const sv=document.getElementById('speed-val'); if(sv) sv.textContent=spd;
+    const mv=document.getElementById('metros-val'); if(mv) mv.textContent=metros.toLocaleString('es-PE');
+    const mp=document.getElementById('metros-pct'); if(mp) mp.textContent=pct.toFixed(1)+'%';
+    const mb=document.getElementById('metros-bar'); if(mb) mb.style.width=pct.toFixed(1)+'%';
+  }
+},2000);
+
+let swSecs=0, swInt=null;
+function startStopwatch() {
+  swSecs=0; if(swInt) clearInterval(swInt);
+  swInt=setInterval(()=>{
+    swSecs++;
+    const h=String(Math.floor(swSecs/3600)).padStart(2,'0'); const m=String(Math.floor((swSecs%3600)/60)).padStart(2,'0'); const s=String(swSecs%60).padStart(2,'0');
+    const el=document.getElementById('sw-display'); if(el) el.innerHTML=h+'<span class="sw-sep">:</span>'+m+'<span class="sw-sep">:</span>'+s;
+  },1000);
+}
+
+function pickReason(btn) { document.querySelectorAll('.reason-btn').forEach(b=>b.classList.remove('sel')); btn.classList.add('sel'); document.getElementById('btn-guardar').disabled=false; document.getElementById('guardar-hint').style.display='none'; }
+function guardarParada() { if(swInt) clearInterval(swInt); go('exec'); document.querySelectorAll('.reason-btn').forEach(b=>b.classList.remove('sel')); document.getElementById('btn-guardar').disabled=true; document.getElementById('guardar-hint').style.display='block'; swSecs=0; document.getElementById('sw-display').innerHTML='00<span class="sw-sep">:</span>00<span class="sw-sep">:</span>00'; }
+
+function enviarOT() {
+  const btn=document.getElementById('btn-enviar'); const cs=document.getElementById('cierre-status'); const sb=document.getElementById('sum-status-badge');
+  if(!btn) return; btn.disabled=true; btn.innerHTML='<i class="ti ti-loader-2" style="animation:spin .7s linear infinite"></i>&ensp;Enviando al ERP...'; btn.style.background='#D97706';
+  setTimeout(()=>{
+    btn.innerHTML='<i class="ti ti-circle-check"></i>&ensp;OT CERRADA — ENVIADA AL ERP'; btn.style.background='#059669';
+    if(cs){ cs.textContent='Enviada'; cs.className='badge b-green'; } if(sb){ sb.textContent='Enviada al ERP'; sb.className='badge b-green'; }
+    setTimeout(()=>go('cola'),2400);
+  },1900);
+}
+
+// Inicializar vista layout por defecto y renderizar charts en background
+setTimeout(() => { go('layout'); }, 100);
+</script>
+</body>
+</html>
